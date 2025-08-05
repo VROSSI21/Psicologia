@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Malla Curricular - Psicología UBA</title>
+  <style>
+    body {
+      font-family: 'Segoe UI', sans-serif;
+      margin: 0;
+      background: #fdfdfd;
+      color: #333;
+    }
+
+    header {
+      text-align: center;
+      padding: 2rem;
+      font-family: 'Brush Script MT', cursive;
+      font-size: 2.5rem;
+      background: #ffc5ec;
+      color: #4b0f3f;
+    }
+
+    .search-box {
+      text-align: center;
+      margin: 1rem;
+    }
+
+    .search-box input {
+      padding: 0.5rem;
+      width: 300px;
+      font-size: 1rem;
+    }
+
+    .grid {
+      display: flex;
+      overflow-x: auto;
+      padding: 1rem;
+      gap: 1rem;
+    }
+
+    .column {
+      flex: 0 0 250px;
+      background: #fff;
+      border-radius: 10px;
+      box-shadow: 0 0 5px rgba(0,0,0,0.1);
+      padding: 1rem;
+    }
+
+    .column h2 {
+      text-align: center;
+      font-size: 1.2rem;
+      margin-bottom: 1rem;
+      font-family: 'Brush Script MT', cursive;
+    }
+
+    .card {
+      background: #f0f8ff;
+      margin-bottom: 0.6rem;
+      padding: 0.6rem;
+      border-radius: 8px;
+      cursor: pointer;
+      position: relative;
+      transition: background 0.3s;
+    }
+
+    .card:hover {
+      background: #dff0ff;
+    }
+
+    .card.locked {
+      background: #eee;
+      cursor: not-allowed;
+      color: #999;
+    }
+
+    .card.locked::after {
+      content: "🔒";
+      position: absolute;
+      right: 10px;
+      top: 10px;
+    }
+
+    .card.approved {
+      background: #c6ffd8;
+      text-decoration: line-through;
+      color: #3a3a3a;
+    }
+
+    .tooltip {
+      position: absolute;
+      top: 100%;
+      left: 0;
+      background: #333;
+      color: #fff;
+      padding: 0.4rem;
+      font-size: 0.8rem;
+      border-radius: 4px;
+      white-space: pre-wrap;
+      z-index: 10;
+      display: none;
+    }
+
+    .card.locked:hover .tooltip {
+      display: block;
+    }
+  </style>
+</head>
+<body>
+  <header>Malla Curricular - Psicología UBA</header>
+
+  <div class="search-box">
+    <input type="text" id="search" placeholder="Buscar materia...">
+  </div>
+
+  <div class="grid" id="grid"></div>
+
+  <script>
+    const materias = [
+      // CBC
+      { id: "biologia", nombre: "Biología", anio: "CBC" },
+      { id: "semiologia", nombre: "Semiología", anio: "CBC" },
+      { id: "psicologia", nombre: "Psicología", anio: "CBC" },
+      { id: "pensamiento", nombre: "Pensamiento Científico", anio: "CBC" },
+      { id: "matematica", nombre: "Matemática", anio: "CBC" },
+      { id: "sociedad", nombre: "Sociedad y Estado", anio: "CBC" },
+
+      // Formación General
+      { id: "psicogeneral", nombre: "Psicología General", anio: "1º", correlativas: ["psicologia", "pensamiento"] },
+      { id: "estadistica", nombre: "Estadística", anio: "1º", correlativas: ["matematica"] },
+      { id: "psicosocial", nombre: "Psicología Social", anio: "1º", correlativas: ["psicologia"] },
+      { id: "freud", nombre: "Psicoanálisis Freud", anio: "2º", correlativas: ["psicogeneral"] },
+      { id: "epistemologia", nombre: "Psicología del Aprendizaje", anio: "2º", correlativas: ["psicogeneral"] },
+      { id: "neurofisiologia", nombre: "Neurofisiología", anio: "2º", correlativas: ["biologia"] },
+      { id: "historia", nombre: "Historia de la Psicología", anio: "2º", correlativas: ["psicogeneral"] },
+      { id: "metodo", nombre: "Metodología de la Investigación", anio: "2º", correlativas: ["estadistica"] },
+      { id: "salud", nombre: "Salud Pública y Mental", anio: "3º", correlativas: ["psicosocial"] },
+      { id: "grupos", nombre: "Teoría y Técnica de Grupos", anio: "3º", correlativas: ["psicosocial"] },
+      { id: "evolutiva1", nombre: "Ps. Evolutiva Niñez", anio: "3º", correlativas: ["psicogeneral"] },
+      { id: "evolutiva2", nombre: "Ps. Evolutiva Adolescencia", anio: "4º", correlativas: ["evolutiva1"] },
+      { id: "psicopatologia", nombre: "Psicopatología", anio: "4º", correlativas: ["freud", "neurofisiologia"] },
+      { id: "diag1", nombre: "T. y T. de Explor. Mód. I", anio: "4º", correlativas: ["psicopatologia"] },
+      { id: "diag2", nombre: "T. y T. de Explor. Mód. II", anio: "5º", correlativas: ["diag1"] },
+      { id: "idioma", nombre: "Requisito Idioma", anio: "4º" },
+      { id: "electiva1", nombre: "Materia Electiva", anio: "4º" },
+      { id: "electiva2", nombre: "Materia Electiva", anio: "5º" },
+
+      // Formación Profesional
+      { id: "etica", nombre: "Ps. Ética y DD. HH", anio: "5º", correlativas: ["diag1"] },
+      { id: "educacional", nombre: "Psicología Educacional", anio: "5º", correlativas: ["evolutiva2", "diag1"] },
+      { id: "institucional", nombre: "Psicología Institucional", anio: "5º", correlativas: ["grupos", "diag1"] },
+      { id: "trabajo", nombre: "Psicología del Trabajo", anio: "5º", correlativas: ["diag1"] },
+      { id: "adultos", nombre: "Clínica de Adultos", anio: "5º", correlativas: ["diag1"] },
+      { id: "juridica", nombre: "Psicología Jurídica", anio: "5º", correlativas: ["psicopatologia"] },
+      { id: "psicoterapias", nombre: "Psicoterapias", anio: "5º", correlativas: ["adultos"] },
+      { id: "practica", nombre: "Práctica Prof. o Investigación", anio: "5º", correlativas: ["adultos"] },
+      { id: "electiva3", nombre: "Materia Electiva", anio: "5º" },
+      { id: "electiva4", nombre: "Materia Electiva", anio: "5º" },
+      { id: "tesis", nombre: "Tesis", anio: "5º", correlativas: ["practica"] },
+    ];
+
+    const grid = document.getElementById("grid");
+    const searchInput = document.getElementById("search");
+    const years = ["CBC", "1º", "2º", "3º", "4º", "5º"];
+    const state = JSON.parse(localStorage.getItem("aprobadas")) || [];
+
+    const render = () => {
+      grid.innerHTML = "";
+      years.forEach(year => {
+        const col = document.createElement("div");
+        col.className = "column";
+        col.innerHTML = `<h2>${year}</h2>`;
+        materias.filter(m => m.anio === year).forEach(mat => {
+          const approved = state.includes(mat.id);
+          const missing = (mat.correlativas || []).filter(req => !state.includes(req));
+          const locked = missing.length > 0;
+
+          const card = document.createElement("div");
+          card.className = "card";
+          if (approved) card.classList.add("approved");
+          else if (locked) card.classList.add("locked");
+
+          card.textContent = mat.nombre;
+
+          if (!locked) {
+            card.onclick = () => {
+              if (approved) {
+                state.splice(state.indexOf(mat.id), 1);
+              } else {
+                state.push(mat.id);
+              }
+              localStorage.setItem("aprobadas", JSON.stringify(state));
+              render();
+            };
+          }
+
+          if (locked && missing.length > 0) {
+            const tooltip = document.createElement("div");
+            tooltip.className = "tooltip";
+            tooltip.textContent = "Faltan: " + missing.map(id => materias.find(m => m.id === id).nombre).join(", ");
+            card.appendChild(tooltip);
+          }
+
+          col.appendChild(card);
+        });
+        grid.appendChild(col);
+      });
+    };
+
+    searchInput.addEventListener("input", e => {
+      const query = e.target.value.toLowerCase();
+      document.querySelectorAll(".card").forEach(card => {
+        card.style.display = card.textContent.toLowerCase().includes(query) ? "block" : "none";
+      });
+    });
+
+    render();
+  </script>
+</body>
+</html>
